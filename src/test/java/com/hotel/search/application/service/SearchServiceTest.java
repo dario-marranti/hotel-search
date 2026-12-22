@@ -78,7 +78,7 @@ class SearchServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw IllegalArgumentException when ages are negative")
+    @DisplayName("Should throw SearchDomainException when ages are negative")
     void shouldNotAllowNegativeAges() {
         List<Integer> invalidAges = List.of(30, -1, 5);
 
@@ -90,5 +90,32 @@ class SearchServiceTest {
                 invalidAges))
                 .isInstanceOf(SearchDomainException.class)
                 .hasMessageContaining("Domain Error: Invalid ages detected");
+    }
+
+    @Test
+    @DisplayName("Should throw SearchDomainException when age exceeds 120")
+    void shouldNotAllowAgeAbove120() {
+        assertThatThrownBy(() -> new Search(
+                UUID.randomUUID().toString(),
+                "HOTEL_123",
+                LocalDate.now(),
+                LocalDate.now().plusDays(2),
+                List.of(30, 121)))
+                .isInstanceOf(SearchDomainException.class)
+                .hasMessageContaining("Invalid ages");
+    }
+
+    @Test
+    @DisplayName("Should throw SearchDomainException when checkIn equals checkOut")
+    void shouldNotAllowSameDayStay() {
+        LocalDate day = LocalDate.of(2023, 12, 29);
+        assertThatThrownBy(() -> new Search(
+                UUID.randomUUID().toString(),
+                "HOTEL_123",
+                day,
+                day,
+                List.of(30)))
+                .isInstanceOf(SearchDomainException.class)
+                .hasMessageContaining("Check-out must be strictly after check-in");
     }
 }

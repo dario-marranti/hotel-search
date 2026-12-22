@@ -13,12 +13,17 @@ public record Search(
         List<Integer> ages
 ) {
     public Search {
-        if (ages == null || ages.stream().anyMatch(age -> age < 0)) {
-            throw new SearchDomainException("Domain Error: Invalid ages detected in search criteria.");
+        if (ages == null
+                || ages.isEmpty()
+                || ages.stream().anyMatch(age -> age == null || age < 0 || age > 120)) {
+            throw new SearchDomainException(
+                    "Domain Error: Invalid ages detected in search criteria (must be 0-120, at least one).");
         }
 
-        if (checkOut.isBefore(checkIn)) {
-            throw new SearchDomainException("Domain Error: Check-out must be after check-in.");
+        // Align with REST validator: check-out must be strictly after check-in (same-day stays rejected).
+        if (checkIn == null || checkOut == null || !checkIn.isBefore(checkOut)) {
+            throw new SearchDomainException(
+                    "Domain Error: Check-out must be strictly after check-in.");
         }
     }
 }

@@ -27,7 +27,9 @@ class KafkaConfigTest {
         ProducerFactory<String, String> factory = kafkaConfig.producerFactory();
         Map<String, Object> props = factory.getConfigurationProperties();
 
-        assertThat(props.get(ProducerConfig.ACKS_CONFIG)).isEqualTo("1");
+        // Reliability defaults from lote-1 hardening
+        assertThat(props.get(ProducerConfig.ACKS_CONFIG)).isEqualTo("all");
+        assertThat(props.get(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG)).isEqualTo(true);
         assertThat(props.get(ProducerConfig.LINGER_MS_CONFIG)).isEqualTo(5);
         assertThat(props.get(ProducerConfig.COMPRESSION_TYPE_CONFIG)).isEqualTo("snappy");
     }

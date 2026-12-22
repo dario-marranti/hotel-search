@@ -53,7 +53,11 @@ public record SearchRequestDTO(
         )
         @NotEmpty(message = "ages must contain at least one element")
         @NotNull(message = "ages must not be null")
-        List<@Min(value = 0, message = "Age cannot be negative") Integer> ages
+        List<
+                @Min(value = 0, message = "Age cannot be negative")
+                @Max(value = 120, message = "Age cannot exceed 120")
+                Integer
+        > ages
 ) {
 
     public SearchRequestDTO {

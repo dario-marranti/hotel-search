@@ -22,7 +22,7 @@ class SearchPersistenceMapperTest {
     }
 
     @Test
-    @DisplayName("toEntity should map all fields correctly including ages as CSV")
+    @DisplayName("toEntity should map all fields correctly including ages as int array")
     void shouldMapToEntity() {
         SearchEntity entity = mapper.toEntity(TestFixtures.SEARCH);
 

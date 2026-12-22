@@ -148,15 +148,20 @@ curl -X POST http://localhost:8080/search \
 
 **Validation rules:**
 - `hotelId`: required, alphanumeric only
-- `checkIn`: required, format `dd/MM/yyyy`, must be before `checkOut`
+- `checkIn`: required, format `dd/MM/yyyy`, must be **strictly before** `checkOut` (same-day stays are rejected)
 - `checkOut`: required, format `dd/MM/yyyy`
-- `ages`: required, at least one element
+- `ages`: required, at least one element; each age must be an integer in **0–120**
 
 ---
 
 ### GET /count
 
 Returns the number of times the same search was performed (age order matters).
+
+> **Eventual consistency (SLA):** `POST /search` returns `202` as soon as the event is accepted for Kafka.
+> Persistence is asynchronous. Under normal conditions the count is typically available within **~2 seconds**.
+> A `404` on `GET /count` for a recently issued `searchId` usually means the consumer has not persisted yet
+> (consumers such as `hotel-assistant` treat this as a *pending* state and may retry).
 
 **Request:**
 
@@ -323,8 +328,10 @@ hotel-search/
 | **Java Records** | `Search`, `SearchCount`, `SearchRequestDTO`, etc. are declared as `record` for guaranteed immutability with minimal boilerplate. |
 | **UUID generated in service** | The `searchId` is a `UUID.randomUUID()` — no database round-trip needed, safe under concurrent load. |
 | **Virtual Threads** | `spring.threads.virtual.enabled=true` enables Project Loom virtual threads for Tomcat and Kafka listeners, significantly improving I/O-bound throughput. |
-| **Ages stored as CSV** | Ages are stored as a comma-separated string to preserve insertion order. The JPQL count query compares the `ages` column directly, so `[30,29,1]` ≠ `[1,29,30]`. |
+| **Ages as `INTEGER[]`** | Ages are stored as a PostgreSQL `INTEGER[]` to preserve order. The native count query compares the array directly, so `[30,29,1]` ≠ `[1,29,30]`. |
+| **UNIQUE(`search_id`)** | Prevents inflated counts on Kafka re-delivery; consumer treats duplicate key as idempotent success. |
+| **Kafka reliability** | Producer uses `acks=all` and `enable.idempotence=true`. Malformed messages are not swallowed (error handler / DLQ path). |
 | **No String concatenation with `+`** | All dynamic strings use `String.format`, `StringBuilder`, or `String.join`. |
 | **SQL injection prevention** | All JPA queries use named parameters (`:searchId`). The `hotelId` field is validated with `@Pattern(regexp = "^[a-zA-Z0-9]+$")`. |
-| **ProblemDetail (RFC 7807)** | Error responses follow the standard problem+json format for consistency. |
-| **Minimal dependencies** | No MapStruct, Lombok, or other annotation processors. Only production-grade, actively maintained dependencies. |
+| **ProblemDetail (RFC 7807)** | All error responses (validation, domain, not-found) use `problem+json` for a consistent contract. |
+| **Minimal dependencies** | Prefer production-grade, actively maintained libraries; domain/application stay free of framework coupling. |

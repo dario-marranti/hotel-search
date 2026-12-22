@@ -29,12 +29,21 @@ public class KafkaSearchConsumer {
             containerFactory = "kafkaListenerContainerFactory"
     )
     public void consume(String message) {
+        final Search search;
         try {
-            Search search = objectMapper.readValue(message, Search.class);
+            search = objectMapper.readValue(message, Search.class);
+        } catch (JsonProcessingException e) {
+            // Do not swallow: let the container error handler decide (retry / DLQ).
+            log.error("Failed to deserialise Kafka message (poison). payload={}", message, e);
+            throw new IllegalArgumentException("Invalid search event payload", e);
+        }
+
+        try {
             searchRepository.save(search);
             log.info("Persisted search event for searchId={}", search.searchId());
-        } catch (JsonProcessingException e) {
-            log.error("Failed to deserialise Kafka message: {}", message, e);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // UNIQUE(search_id): re-delivery of the same event is safe — treat as idempotent success.
+            log.warn("Duplicate search_id ignored (idempotent consume). searchId={}", search.searchId());
         }
     }
 }

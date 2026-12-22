@@ -49,13 +49,29 @@ class KafkaSearchConsumerTest {
     }
 
     @Test
-    @DisplayName("should not throw and should not save when message is malformed JSON")
-    void shouldHandleMalformedJson() throws Exception {
+    @DisplayName("should rethrow when message is malformed JSON so the container can retry/DLQ")
+    void shouldRethrowOnMalformedJson() throws Exception {
         String badMessage = "NOT_JSON";
         given(objectMapper.readValue(eq(badMessage), eq(com.hotel.search.domain.model.Search.class)))
                 .willThrow(new JsonProcessingException("bad json") {});
 
-        assertDoesNotThrow(() -> consumer.consume(badMessage));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> consumer.consume(badMessage))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid search event payload");
+
         verify(searchRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("should treat DataIntegrityViolationException as idempotent success (duplicate search_id)")
+    void shouldIgnoreDuplicateSearchId() throws Exception {
+        String message = "{\"searchId\":\"test\"}";
+        given(objectMapper.readValue(eq(message), eq(com.hotel.search.domain.model.Search.class)))
+                .willReturn(TestFixtures.SEARCH);
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("unique"))
+                .when(searchRepository).save(TestFixtures.SEARCH);
+
+        assertDoesNotThrow(() -> consumer.consume(message));
+        verify(searchRepository).save(TestFixtures.SEARCH);
     }
 }
