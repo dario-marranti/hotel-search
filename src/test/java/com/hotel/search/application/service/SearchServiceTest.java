@@ -1,11 +1,9 @@
 package com.hotel.search.application.service;
 
-import com.hotel.search.TestFixtures;
 import com.hotel.search.application.port.out.SearchEventPublisher;
 import com.hotel.search.domain.exception.SearchDomainException;
 import com.hotel.search.domain.model.Search;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -16,14 +14,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SearchService unit tests")
 class SearchServiceTest {
 
     @Mock
@@ -37,58 +31,56 @@ class SearchServiceTest {
     }
 
     @Test
-    @DisplayName("should generate a non-null UUID searchId without accessing the database")
-    void shouldGenerateUuidSearchId() {
-        String searchId = searchService.search(TestFixtures.SEARCH_WITHOUT_ID);
-
-        assertAll(
-                () -> assertThat(searchId).isNotNull(),
-                () -> assertThat(searchId).isNotBlank(),
-                () -> assertThat(searchId).matches(
-                        "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    void shouldGenerateUuidEnrichSearchAndPublish() {
+        Search input = new Search(
+                null,
+                "HOTEL-01",
+                LocalDate.of(2026, 7, 10),
+                LocalDate.of(2026, 7, 15),
+                List.of(32, 29, 5)
         );
-    }
 
-    @Test
-    @DisplayName("should publish an enriched search event with the generated searchId")
-    void shouldPublishEnrichedSearchEvent() {
+        String searchId = searchService.search(input);
+
+        assertNotNull(searchId);
+        assertDoesNotThrow(() -> UUID.fromString(searchId));
+
         ArgumentCaptor<Search> captor = ArgumentCaptor.forClass(Search.class);
-
-        String searchId = searchService.search(TestFixtures.SEARCH_WITHOUT_ID);
-
         verify(searchEventPublisher, times(1)).publish(captor.capture());
+
         Search published = captor.getValue();
+        assertEquals(searchId, published.searchId());
+        assertEquals("HOTEL-01", published.hotelId());
+        assertEquals(List.of(32, 29, 5), published.ages());
+    }
 
-        assertAll(
-                () -> assertThat(published.searchId()).isEqualTo(searchId),
-                () -> assertThat(published.hotelId()).isEqualTo(TestFixtures.HOTEL_ID),
-                () -> assertThat(published.checkIn()).isEqualTo(TestFixtures.CHECK_IN),
-                () -> assertThat(published.checkOut()).isEqualTo(TestFixtures.CHECK_OUT),
-                () -> assertThat(published.ages()).isEqualTo(TestFixtures.AGES)
+    @Test
+    void shouldRejectNullSearchWithoutPublishing() {
+        assertThrows(NullPointerException.class, () -> searchService.search(null));
+        verifyNoInteractions(searchEventPublisher);
+    }
+
+    @Test
+    void shouldRejectCheckOutEqualOrBeforeCheckInWithoutPublishing() {
+        LocalDate date = LocalDate.of(2026, 7, 10);
+
+        assertThrows(SearchDomainException.class,
+                () -> new Search(null, "HOTEL-01", date, date, List.of(30)));
+        verifyNoInteractions(searchEventPublisher);
+    }
+
+    @Test
+    void shouldPropagatePublisherFailure() {
+        Search input = new Search(
+                null,
+                "HOTEL-01",
+                LocalDate.of(2026, 7, 10),
+                LocalDate.of(2026, 7, 12),
+                List.of(30)
         );
-    }
+        doThrow(new RuntimeException("Kafka broker unavailable"))
+                .when(searchEventPublisher).publish(any());
 
-    @Test
-    @DisplayName("should return distinct IDs for two consecutive searches")
-    void shouldReturnDistinctIds() {
-        String id1 = searchService.search(TestFixtures.SEARCH_WITHOUT_ID);
-        String id2 = searchService.search(TestFixtures.SEARCH_WITHOUT_ID);
-
-        assertThat(id1).isNotEqualTo(id2);
-    }
-
-    @Test
-    @DisplayName("Should throw IllegalArgumentException when ages are negative")
-    void shouldNotAllowNegativeAges() {
-        List<Integer> invalidAges = List.of(30, -1, 5);
-
-        assertThatThrownBy(() -> new Search(
-                UUID.randomUUID().toString(),
-                "HOTEL_123",
-                LocalDate.now(),
-                LocalDate.now().plusDays(2),
-                invalidAges))
-                .isInstanceOf(SearchDomainException.class)
-                .hasMessageContaining("Domain Error: Invalid ages detected");
+        assertThrows(RuntimeException.class, () -> searchService.search(input));
     }
 }

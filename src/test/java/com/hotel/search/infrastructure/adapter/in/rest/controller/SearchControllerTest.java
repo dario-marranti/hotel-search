@@ -147,14 +147,18 @@ class SearchControllerTest {
     }
 
     @Test
-    @DisplayName("GET /count with unknown searchId returns 404")
+    @DisplayName("GET /count with unknown searchId returns 404 ProblemDetail")
     void getCountUnknownSearchIdReturns404() throws Exception {
         given(countUseCase.count(eq("unknown-id")))
-                .willThrow(new IllegalArgumentException("No search found for searchId: unknown-id"));
+                .willThrow(new com.hotel.search.domain.exception.SearchNotFoundException("unknown-id"));
 
         mockMvc.perform(get("/count")
                         .param("searchId", "unknown-id"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Search not found"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.code").value("SEARCH_NOT_FOUND"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("unknown-id")));
     }
 
     @Test

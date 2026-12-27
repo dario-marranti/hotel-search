@@ -7,14 +7,16 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9093}
     producer:
-      acks: 1
+      acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         "delivery.timeout.ms": 120000
         "request.timeout.ms": 30000
         "linger.ms": 5
-        "enable.idempotence": false
+        "enable.idempotence": true
+        "max.in.flight.requests.per.connection": 5
+        "retries": 5
     consumer:
       group-id: hotel-search-group
       auto-offset-reset: earliest
@@ -45,6 +47,11 @@ hotel:
   search:
     kafka:
       topic: hotel_availability_searches
+      dlq-topic: hotel_availability_searches.DLT
+      consumer:
+        # First attempt + retries before DLT (IllegalArgumentException is not retried)
+        max-attempts: 3
+        retry-interval-ms: 1000
 
 springdoc:
   api-docs:
