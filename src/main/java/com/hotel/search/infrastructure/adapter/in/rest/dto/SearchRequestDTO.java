@@ -1,6 +1,7 @@
 package com.hotel.search.infrastructure.adapter.in.rest.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.hotel.search.infrastructure.adapter.in.rest.validation.CheckInBeforeCheckOut;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -11,6 +12,7 @@ import java.util.List;
 
 @CheckInBeforeCheckOut
 @Schema(description = "Hotel availability search request")
+@JsonIgnoreProperties(ignoreUnknown = false)
 public record SearchRequestDTO(
 
         @Schema(
@@ -29,7 +31,7 @@ public record SearchRequestDTO(
                 pattern = "dd/MM/yyyy"
         )
         @NotNull(message = "checkIn must not be null")
-        @JsonFormat(pattern = "dd/MM/yyyy")
+        @JsonDeserialize(using = IsoOrLegacyDateDeserializer.class)
         LocalDate checkIn,
 
         @Schema(
@@ -39,7 +41,7 @@ public record SearchRequestDTO(
                 pattern = "dd/MM/yyyy"
         )
         @NotNull(message = "checkOut must not be null")
-        @JsonFormat(pattern = "dd/MM/yyyy")
+        @JsonDeserialize(using = IsoOrLegacyDateDeserializer.class)
         LocalDate checkOut,
 
         @ArraySchema(
