@@ -4,9 +4,8 @@ import com.hotel.search.domain.model.Search;
 import com.hotel.search.domain.model.SearchCount;
 import com.hotel.search.infrastructure.adapter.in.rest.dto.CountResponseDTO;
 import com.hotel.search.infrastructure.adapter.in.rest.dto.SearchRequestDTO;
-import org.springframework.stereotype.Component;
+import com.hotel.search.infrastructure.adapter.in.rest.dto.SearchSummaryDTO;
 
-@Component
 public class SearchRestMapper {
 
     public Search toDomain(SearchRequestDTO dto) {
@@ -20,15 +19,16 @@ public class SearchRestMapper {
     }
 
     public CountResponseDTO toCountResponseDTO(SearchCount searchCount) {
-        SearchRequestDTO searchDTO = new SearchRequestDTO(
-                searchCount.search().hotelId(),
-                searchCount.search().checkIn(),
-                searchCount.search().checkOut(),
-                searchCount.search().ages()
+        Search domainSearch = searchCount.search();
+        SearchSummaryDTO summaryDTO = new SearchSummaryDTO(
+                domainSearch.hotelId(),
+                domainSearch.checkIn(),
+                domainSearch.checkOut(),
+                domainSearch.ages()
         );
         return new CountResponseDTO(
                 searchCount.searchId(),
-                searchDTO,
+                summaryDTO,
                 searchCount.count()
         );
     }
